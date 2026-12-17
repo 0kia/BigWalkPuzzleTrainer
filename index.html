@@ -16,7 +16,7 @@
 
   <header class="topbar">
     <div class="scores">
-      <span class="score">Streak <span id="streak-count" class="score-value streak">0</span></span>
+      <span class="score">Streak <span id="streak-count" class="score-value streak">0</span><span class="plus-one" aria-hidden="true">+1</span></span>
       <span class="score-divider" aria-hidden="true"></span>
       <span class="score">Best <span id="best-count" class="score-value">0</span></span>
     </div>
@@ -32,7 +32,7 @@
 
   <main class="stage">
     <section class="picture">
-      <div class="correct-label" aria-live="polite">Correct</div>
+      <div class="sr-only" id="announce" aria-live="polite"></div>
       <button id="hold" type="button" aria-label="Hold to show the answers">
         <img id="symbol" src="" alt="" draggable="false">
       </button>

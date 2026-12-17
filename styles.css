@@ -50,11 +50,15 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   padding: 20px 16px calc(24px + env(safe-area-inset-bottom));
-  transition: box-shadow 0.15s ease;
 }
 
-body.correct #app {
-  box-shadow: inset 0 0 0 6px var(--green);
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* ---------- Top bar ---------- */
@@ -76,7 +80,27 @@ body.correct #app {
   background: var(--chip);
   font-size: 14px;
   color: var(--muted);
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
+
+/* Correct answer: the streak chip turns green and shows +1. */
+body.correct .scores {
+  background: var(--green);
+  color: #0b2a17;
+}
+
+body.correct .score-value,
+body.correct .score-value.streak {
+  color: #0b2a17;
+}
+
+.plus-one {
+  display: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+body.correct .plus-one { display: inline; }
 
 .score {
   display: flex;
@@ -177,7 +201,9 @@ body.correct #app {
 
 #hold {
   padding: 0;
-  border-radius: 16px;
+  border-radius: 28px;
+  background: transparent;
+  transition: background-color 0.15s ease;
   touch-action: none;
   -webkit-touch-callout: none;
 }
@@ -191,6 +217,11 @@ body.correct #app {
   -webkit-touch-callout: none;
 }
 
+/* Correct answer: a soft green tile appears behind the picture. */
+body.correct #hold {
+  background: rgba(46, 204, 113, 0.24);
+}
+
 /* Images are white-on-black PNGs: invert to ink and multiply them into the paper. */
 #symbol,
 .key .peek {
@@ -198,7 +229,6 @@ body.correct #app {
   mix-blend-mode: multiply;
 }
 
-.correct-label,
 #hint {
   position: absolute;
   left: 0;
@@ -207,19 +237,6 @@ body.correct #app {
   text-align: center;
   opacity: 0;
   visibility: hidden;
-}
-
-.correct-label {
-  top: 2px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--green-text);
-  transition: opacity 0.12s ease, visibility 0.12s;
-}
-
-body.correct .correct-label {
-  opacity: 1;
-  visibility: visible;
 }
 
 #hint {
@@ -324,5 +341,5 @@ body.peeking .key .peek { display: block; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #app, .key, .correct-label, #hint { transition: none; }
+  .scores, #hold, .key, #hint { transition: none; }
 }

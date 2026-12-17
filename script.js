@@ -1,5 +1,5 @@
 const TOTAL_SYMBOLS = 9;
-const FEEDBACK_DELAY_MS = 250;
+const FEEDBACK_DELAY_MS = 500;
 const WRONG_FLASH_MS = 400;
 const SETS = ['Symbols', 'Squiggles', 'Poses'];
 const SINGULAR = { Symbols: 'Symbol', Squiggles: 'Squiggle', Poses: 'Pose' };
@@ -13,6 +13,7 @@ const bestCountEl = document.getElementById('best-count');
 const setButtonEl = document.getElementById('set-button');
 const setNameEl = document.getElementById('set-name');
 const setListEl = document.getElementById('set-list');
+const announceEl = document.getElementById('announce');
 
 let currentSet = SETS[0];
 let currentAnswer = null;
@@ -247,6 +248,7 @@ function showNewSymbol() {
   imageEl.alt = SINGULAR[currentSet] + ' to identify';
   locked = false;
   document.body.classList.remove('correct');
+  announceEl.textContent = '';
   clearButtonStates();
 }
 
@@ -265,6 +267,7 @@ function handleGuess(value, btn) {
     [...buttonsEl.children].forEach(b => b.disabled = true);
     btn.classList.add('correct');
     document.body.classList.add('correct');
+    announceEl.textContent = 'Correct';
     streak++;
     if (streak > loadBest(currentSet)) saveBest(currentSet, streak);
     renderScores();
