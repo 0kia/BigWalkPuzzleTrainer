@@ -80,13 +80,14 @@ button:focus-visible {
   background: var(--chip);
   font-size: 14px;
   color: var(--muted);
-  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-/* Correct answer: the streak chip turns green and shows +1. */
+/* Correct answer: the streak chip turns green and shows +1.
+   The fade only runs on the way in; when the next symbol appears it snaps back. */
 body.correct .scores {
   background: var(--green);
   color: #0b2a17;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 body.correct .score-value,
@@ -203,7 +204,6 @@ body.correct .plus-one { display: inline; }
   padding: 0;
   border-radius: 28px;
   background: transparent;
-  transition: background-color 0.15s ease;
   touch-action: none;
   -webkit-touch-callout: none;
 }
@@ -217,9 +217,11 @@ body.correct .plus-one { display: inline; }
   -webkit-touch-callout: none;
 }
 
-/* Correct answer: a soft green tile appears behind the picture. */
+/* Correct answer: a soft green tile appears behind the picture.
+   Fades in only, so the next picture never appears on a fading tile. */
 body.correct #hold {
   background: rgba(46, 204, 113, 0.24);
+  transition: background-color 0.15s ease;
 }
 
 /* Images are white-on-black PNGs: invert to ink and multiply them into the paper. */
@@ -341,5 +343,5 @@ body.peeking .key .peek { display: block; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scores, #hold, .key, #hint { transition: none; }
+  body.correct .scores, body.correct #hold, .key, #hint { transition: none; }
 }

@@ -18,6 +18,7 @@ const announceEl = document.getElementById('announce');
 let currentSet = SETS[0];
 let currentAnswer = null;
 let locked = false;
+let nextSymbolTimer = null; // pending move to the next symbol after a correct answer
 let streak = 0;
 let peeking = false;
 
@@ -265,6 +266,10 @@ function switchSet(setName) {
   if (setName === currentSet) return;
   currentSet = setName;
 
+  // A correct answer may still be showing: drop its pending move to the next
+  // symbol, or that symbol would replace the new set's first one.
+  clearTimeout(nextSymbolTimer);
+  nextSymbolTimer = null;
   currentAnswer = null;
   turnsSince = new Array(TOTAL_SYMBOLS).fill(TOTAL_SYMBOLS);
   streak = 0;
@@ -325,6 +330,7 @@ function recordResult(symbol, elapsedMs) {
 }
 
 function showNewSymbol() {
+  nextSymbolTimer = null;
   currentAnswer = pickNextSymbol();
   turnsSince = turnsSince.map((turns, i) => (i === currentAnswer - 1 ? 0 : turns + 1));
   missedThisTurn = false;
@@ -358,7 +364,7 @@ function handleGuess(value, btn) {
     streak++;
     if (streak > loadBest(currentSet)) saveBest(currentSet, streak);
     renderScores();
-    setTimeout(showNewSymbol, FEEDBACK_DELAY_MS);
+    nextSymbolTimer = setTimeout(showNewSymbol, FEEDBACK_DELAY_MS);
   } else {
     missedThisTurn = true;
     streak = 0;
@@ -417,6 +423,8 @@ document.addEventListener('keydown', (e) => {
     num = parseInt(e.key, 10);
   }
   if (!Number.isInteger(num) || num < 1 || num > TOTAL_SYMBOLS) return;
+  // A held key's auto-repeat would guess again on the next symbol.
+  if (e.repeat) return;
 
   const btn = [...buttonsEl.children].find(b => b.dataset.value === String(num));
   if (btn && !btn.disabled) btn.click();
