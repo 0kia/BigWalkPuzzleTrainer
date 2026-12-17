@@ -73,22 +73,6 @@ html, body {
   margin-top: 10px;
 }
 
-#layout-toggle-container {
-  margin-top: 10px;
-}
-
-#numpad-layout-toggle {
-  font-size: 15px;
-  width: auto;
-  height: auto;
-  padding: 8px 18px;
-}
-
-#numpad-layout-toggle.active {
-  background: #3b7dd8;
-  color: #fff;
-}
-
 button {
   font-size: 24px;
   width: 60px;
