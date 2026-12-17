@@ -3,23 +3,44 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light">
 <title>Training Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-<div id="page-symbol-trainer" class="page">
+<div id="app">
 
-  <div id="streak">Current Streak: <span id="streak-count">0</span></div>
+  <header class="topbar">
+    <div class="scores">
+      <span class="score">Streak <span id="streak-count" class="score-value streak">0</span></span>
+      <span class="score-divider" aria-hidden="true"></span>
+      <span class="score">Best <span id="best-count" class="score-value">0</span></span>
+    </div>
 
-  <div id="set-switcher"></div>
+    <div class="set-menu">
+      <button id="set-button" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="set-list">
+        <span id="set-name"></span>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div id="set-list" role="menu" hidden></div>
+    </div>
+  </header>
 
-  <div id="image-container">
-    <img id="symbol" src="" alt="symbol">
-  </div>
+  <main class="stage">
+    <section class="picture">
+      <div class="correct-label" aria-live="polite">Correct</div>
+      <button id="hold" type="button" aria-label="Hold to show the answers">
+        <img id="symbol" src="" alt="" draggable="false">
+      </button>
+      <p id="hint">Hold the picture to see the answers</p>
+    </section>
 
-  <div id="buttons"></div>
+    <div id="buttons"></div>
+  </main>
 
 </div>
 
