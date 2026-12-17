@@ -69,10 +69,6 @@ html, body {
   margin-top: 10px;
 }
 
-#reroll-container{
-  margin-top: 10px;
-}
-
 button {
   font-size: 24px;
   width: 60px;
@@ -97,14 +93,6 @@ button.correct {
 button.wrong {
   background-color: #e74c3c !important;
   color: #000;
-}
-
-button#reroll {
-  background: #7f5af0;
-}
-
-button#reroll:hover {
-  background: #6a4bd1;
 }
 
 button:disabled {

@@ -4,7 +4,6 @@ const SETS = ['Symbols', 'Squiggles', 'Poses'];
 
 const imageEl = document.getElementById('symbol');
 const buttonsEl = document.getElementById('buttons');
-const rerollContainer = document.getElementById('reroll-container');
 const setSwitcherEl = document.getElementById('set-switcher');
 const streakCountEl = document.getElementById('streak-count');
 
@@ -60,17 +59,6 @@ for (let i = 1; i <= TOTAL_SYMBOLS; i++) {
 
 // Clear the setting left behind by the old "Numpad Layout" toggle.
 localStorage.removeItem('numpadLayout');
-
-// Reroll button
-const rerollBtn = document.createElement('button');
-rerollBtn.id = 'reroll';
-rerollBtn.textContent = '⟳';
-rerollBtn.title = 'Reroll';
-rerollBtn.addEventListener('click', () => {
-  if (locked) return;
-  showNewSymbol();
-});
-rerollContainer.appendChild(rerollBtn);
 
 function switchSet(setName) {
   if (setName === currentSet) return;
