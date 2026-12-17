@@ -21,6 +21,15 @@ let locked = false;
 let streak = 0;
 let peeking = false;
 
+// About the symbol on screen now: when it appeared, and whether it was missed or peeked at.
+let shownAt = 0;
+let missedThisTurn = false;
+let peekedThisTurn = false;
+
+// turnsSince[q - 1] = how many symbols have been shown since q was last on screen.
+// Kept per visit to a set (not saved); everything starts equally "stale".
+let turnsSince = new Array(TOTAL_SYMBOLS).fill(TOTAL_SYMBOLS);
+
 // --- Saved state ---
 // Best streak is kept per set; "hasHeld" records that the user has found the
 // hold-to-show gesture, after which the hint is never shown again.
@@ -40,39 +49,74 @@ function hasHeld() {
   return localStorage.getItem('hasHeld') === '1';
 }
 
+// --- Practice stats ---
+// Each set keeps, in localStorage:
+//   difficulty[q] - a moving average (0..1) of how badly symbol q went lately:
+//                   1 for a wrong tap or a peek, up to 0.5 for a slow answer.
+//   times         - recent "clean" answer times (first tap right, no peek), used
+//                   to find the user's own typical speed for the set.
+const DIFFICULTY_KEEP = 0.7;    // share of the old difficulty kept after each answer
+const DIFFICULTY_STRENGTH = 2;  // hardest symbol is picked up to (1 + this)x as often
+const STALENESS_POWER = 2;      // higher = closer to "every symbol once per round"
+const TIMES_KEPT = 30;
+const MIN_TIMES_FOR_TARGET = 5;
+const IGNORE_TIME_OVER_MS = 10000; // longer than this, the user probably looked away
+const SLOW_PENALTY = 0.5;          // added at 2x the typical time (scales up to that)
+
+function statsKey(setName) {
+  return 'stats:' + setName;
+}
+
+function loadStats(setName) {
+  let stats = null;
+  try { stats = JSON.parse(localStorage.getItem(statsKey(setName))); } catch (_) {}
+  if (!stats || !Array.isArray(stats.difficulty) || stats.difficulty.length !== TOTAL_SYMBOLS) {
+    stats = { difficulty: new Array(TOTAL_SYMBOLS).fill(0), times: [] };
+  }
+  if (!Array.isArray(stats.times)) stats.times = [];
+  return stats;
+}
+
+function saveStats(setName, stats) {
+  localStorage.setItem(statsKey(setName), JSON.stringify(stats));
+}
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+// The user's typical answer time for the set, or null until there's enough data.
+function targetTime(stats) {
+  return stats.times.length >= MIN_TIMES_FOR_TARGET ? median(stats.times) : null;
+}
+
 // Clear the setting left behind by the old "Numpad Layout" toggle.
 localStorage.removeItem('numpadLayout');
 
-// --- Preload cache ---
-// imageCache[setName][n] = an <img> Image object whose decode() has resolved
-const imageCache = {};
+// --- Preloading ---
+// Fetch and decode a set's images ahead of time so the browser can serve them
+// from its memory cache when an <img> is pointed at the same URL. The Image
+// objects are kept referenced so the browser doesn't drop them from that cache.
+const preloadedImages = [];
 const preloadPromises = {}; // setName -> Promise that resolves when the whole set is ready
 
 function urlFor(setName, n) {
   return setName + '/' + n + '.png';
 }
 
-function srcFor(setName, n) {
-  const cached = imageCache[setName] && imageCache[setName][n];
-  // Using the already-decoded image's src reuses the decoded bitmap;
-  // falls back to a normal load if for some reason it isn't cached yet.
-  return cached ? cached.src : urlFor(setName, n);
-}
-
 function preloadSet(setName) {
-  if (preloadPromises[setName]) return preloadPromises[setName];
-
-  imageCache[setName] = {};
-  const loads = [];
-  for (let i = 1; i <= TOTAL_SYMBOLS; i++) {
-    const img = new Image();
-    img.src = urlFor(setName, i);
-    const p = (img.decode ? img.decode() : new Promise((res) => { img.onload = res; img.onerror = res; }))
-      .catch(() => {}) // don't let one bad decode kill the rest
-      .then(() => { imageCache[setName][i] = img; });
-    loads.push(p);
+  if (!preloadPromises[setName]) {
+    const loads = [];
+    for (let i = 1; i <= TOTAL_SYMBOLS; i++) {
+      const img = new Image();
+      img.src = urlFor(setName, i);
+      preloadedImages.push(img);
+      loads.push(img.decode().catch(() => {})); // one bad image shouldn't block the rest
+    }
+    preloadPromises[setName] = Promise.all(loads);
   }
-  preloadPromises[setName] = Promise.all(loads);
   return preloadPromises[setName];
 }
 
@@ -171,7 +215,7 @@ for (let i = 1; i <= TOTAL_SYMBOLS; i++) {
 
 function renderPeekImages() {
   [...buttonsEl.children].forEach(btn => {
-    btn.querySelector('.peek').src = srcFor(currentSet, Number(btn.dataset.value));
+    btn.querySelector('.peek').src = urlFor(currentSet, Number(btn.dataset.value));
   });
 }
 
@@ -181,6 +225,10 @@ function startPeek() {
   peeking = true;
   document.body.classList.add('peeking');
   holdEl.setAttribute('aria-pressed', 'true');
+  // Looking at the answers costs the current streak (Best is kept).
+  streak = 0;
+  renderScores();
+  if (!locked) peekedThisTurn = true;
   if (!hasHeld()) localStorage.setItem('hasHeld', '1');
   hintEl.classList.remove('visible');
 }
@@ -218,6 +266,7 @@ function switchSet(setName) {
   currentSet = setName;
 
   currentAnswer = null;
+  turnsSince = new Array(TOTAL_SYMBOLS).fill(TOTAL_SYMBOLS);
   streak = 0;
   renderScores();
   renderSetMenu();
@@ -230,21 +279,58 @@ function switchSet(setName) {
   });
 }
 
-function pickRandomSymbol(excludeCurrent) {
-  let next;
-  if (TOTAL_SYMBOLS > 1 && excludeCurrent !== null) {
-    do {
-      next = Math.floor(Math.random() * TOTAL_SYMBOLS) + 1;
-    } while (next === excludeCurrent);
-  } else {
-    next = Math.floor(Math.random() * TOTAL_SYMBOLS) + 1;
+// Weighted random pick: symbols not seen for a while are pulled in strongly
+// (staleness), and symbols that have been going badly come back sooner
+// (difficulty). The symbol just shown has staleness 0, so it never repeats
+// immediately however hard it is.
+function symbolWeights() {
+  const { difficulty } = loadStats(currentSet);
+  return turnsSince.map((turns, i) =>
+    Math.pow(turns, STALENESS_POWER) * (1 + DIFFICULTY_STRENGTH * difficulty[i]));
+}
+
+function pickNextSymbol() {
+  const weights = symbolWeights();
+  const total = weights.reduce((a, b) => a + b, 0);
+  let roll = Math.random() * total;
+  for (let i = 0; i < weights.length; i++) {
+    roll -= weights[i];
+    if (roll < 0 && weights[i] > 0) return i + 1;
   }
-  return next;
+  // Floating-point leftovers: fall back to the heaviest symbol.
+  return weights.indexOf(Math.max(...weights)) + 1;
+}
+
+// Called once the symbol on screen has been answered correctly.
+function recordResult(symbol, elapsedMs) {
+  const stats = loadStats(currentSet);
+  const target = targetTime(stats);
+  let outcome;
+  if (missedThisTurn || peekedThisTurn) {
+    outcome = 1;
+  } else {
+    outcome = 0;
+    if (elapsedMs <= IGNORE_TIME_OVER_MS) {
+      if (target) {
+        const slowness = Math.min(Math.max(elapsedMs / target - 1, 0), 1);
+        outcome = slowness * SLOW_PENALTY;
+      }
+      stats.times.push(Math.round(elapsedMs));
+      if (stats.times.length > TIMES_KEPT) stats.times.shift();
+    }
+  }
+  const i = symbol - 1;
+  stats.difficulty[i] = DIFFICULTY_KEEP * stats.difficulty[i] + (1 - DIFFICULTY_KEEP) * outcome;
+  saveStats(currentSet, stats);
 }
 
 function showNewSymbol() {
-  currentAnswer = pickRandomSymbol(currentAnswer);
-  imageEl.src = srcFor(currentSet, currentAnswer);
+  currentAnswer = pickNextSymbol();
+  turnsSince = turnsSince.map((turns, i) => (i === currentAnswer - 1 ? 0 : turns + 1));
+  missedThisTurn = false;
+  peekedThisTurn = peeking;
+  shownAt = performance.now();
+  imageEl.src = urlFor(currentSet, currentAnswer);
   imageEl.alt = SINGULAR[currentSet] + ' to identify';
   locked = false;
   document.body.classList.remove('correct');
@@ -268,11 +354,13 @@ function handleGuess(value, btn) {
     btn.classList.add('correct');
     document.body.classList.add('correct');
     announceEl.textContent = 'Correct';
+    recordResult(currentAnswer, performance.now() - shownAt);
     streak++;
     if (streak > loadBest(currentSet)) saveBest(currentSet, streak);
     renderScores();
     setTimeout(showNewSymbol, FEEDBACK_DELAY_MS);
   } else {
+    missedThisTurn = true;
     streak = 0;
     renderScores();
     btn.classList.add('wrong');
